@@ -1,103 +1,291 @@
-import Image from "next/image";
+'use client';
+
+import { useState } from 'react';
+import FileUpload from './components/FileUpload';
+import { api } from './services/api';
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [text, setText] = useState('');
+  const [instructions, setInstructions] = useState('');
+  const [summary, setSummary] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedSummary, setEditedSummary] = useState('');
+  const [showShareForm, setShowShareForm] = useState(false);
+  const [recipients, setRecipients] = useState('');
+  const [subject, setSubject] = useState('Meeting Summary');
+  const [message, setMessage] = useState('');
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
+  // Function to clean up markdown formatting from AI responses
+  const cleanSummaryText = (text: string) => {
+    return text
+      .replace(/\*\*/g, '') // Remove bold markers
+      .replace(/\*/g, '')   // Remove italic markers
+      .replace(/^[-*]\s*/gm, '• ') // Convert markdown bullets to clean bullets
+      .replace(/^\d+\.\s*/gm, (match) => match) // Keep numbered lists
+      .replace(/\n{3,}/g, '\n\n') // Remove excessive line breaks
+      .trim();
+  };
+
+  const generateSummary = async () => {
+    if (!text.trim() || !instructions.trim()) {
+      setMessage('Please enter both text and instructions');
+      return;
+    }
+
+    setIsLoading(true);
+    setMessage('');
+
+    try {
+      const data = await api.generateSummary({
+        text: text.trim(),
+        instructions: instructions.trim(),
+      });
+
+      if (data.success) {
+        const cleanedSummary = cleanSummaryText(data.summary);
+        setSummary(cleanedSummary);
+        setEditedSummary(cleanedSummary);
+        setMessage('Summary generated successfully!');
+      } else {
+        setMessage(`Error: ${data.message}`);
+      }
+    } catch (error) {
+      setMessage('Error connecting to the server. Please check if the backend is running.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleEdit = () => {
+    setIsEditing(true);
+    setEditedSummary(summary);
+  };
+
+  const handleSave = () => {
+    setSummary(editedSummary);
+    setIsEditing(false);
+    setMessage('Summary updated successfully!');
+  };
+
+  const handleCancel = () => {
+    setEditedSummary(summary);
+    setIsEditing(false);
+  };
+
+  const handleShare = async () => {
+    if (!recipients.trim()) {
+      setMessage('Please enter recipient email addresses');
+      return;
+    }
+
+    const emailList = recipients.split(',').map(email => email.trim());
+
+    try {
+      const data = await api.shareSummary({
+        summary: summary,
+        recipients: emailList,
+        subject: subject,
+      });
+
+      if (data.success) {
+        setMessage('Summary shared successfully!');
+        setShowShareForm(false);
+        setRecipients('');
+      } else {
+        setMessage(`Error sharing: ${data.message}`);
+      }
+    } catch (error) {
+      setMessage('Error sharing summary. Please check if the backend is running.');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 py-8 px-4">
+      <div className="max-w-4xl mx-auto">
+        <h1 className="text-3xl font-bold text-center text-gray-800 mb-8">
+          AI Meeting Notes Summarizer
+        </h1>
+
+        {/* Input Section */}
+        <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+          <h2 className="text-xl font-semibold mb-4 text-gray-800">Input Meeting Content</h2>
+          
+          <div className="mb-4">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Meeting Transcript / Notes
+            </label>
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Paste your meeting transcript, notes, or any text content here..."
+              className="w-full h-32 p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none text-gray-800 placeholder-gray-500 bg-white"
+              style={{ color: '#1f2937' }}
             />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+          </div>
+
+          <FileUpload 
+            onFileContent={setText}
+            onInstructions={setInstructions}
+          />
+
+          <div className="mb-4">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Custom Instructions
+            </label>
+            <input
+              type="text"
+              value={instructions}
+              onChange={(e) => setInstructions(e.target.value)}
+              placeholder="e.g., 'Summarize in bullet points for executives' or 'Highlight only action items'"
+              className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-800 placeholder-gray-500 bg-white"
+              style={{ color: '#1f2937' }}
+            />
+          </div>
+
+          <button
+            onClick={generateSummary}
+            disabled={isLoading}
+            className="w-full bg-blue-600 text-white py-3 px-6 rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed font-medium"
           >
-            Read our docs
-          </a>
+            {isLoading ? 'Generating Summary...' : 'Generate Summary'}
+          </button>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+
+        {/* Message Display */}
+        {message && (
+          <div className={`p-4 rounded-md mb-6 ${
+            message.includes('Error') ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
+          }`}>
+            {message}
+          </div>
+        )}
+
+        {/* Summary Display */}
+        {summary && (
+          <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-semibold text-gray-800">Generated Summary</h2>
+              <div className="space-x-2">
+                <button
+                  onClick={handleEdit}
+                  className="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 text-sm"
+                >
+                  Edit
+                </button>
+                <button
+                  onClick={() => setShowShareForm(true)}
+                  className="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 text-sm"
+                >
+                  Share
+                </button>
+              </div>
+            </div>
+
+            {isEditing ? (
+              <div>
+                <textarea
+                  value={editedSummary}
+                  onChange={(e) => setEditedSummary(e.target.value)}
+                  className="w-full h-64 p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none mb-3 text-gray-800 bg-white"
+                  style={{ color: '#1f2937' }}
+                />
+                <div className="flex space-x-2">
+                  <button
+                    onClick={handleSave}
+                    className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 text-sm"
+                  >
+                    Save
+                  </button>
+                  <button
+                    onClick={handleCancel}
+                    className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 text-sm"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="max-w-none">
+                <div 
+                  className="bg-white border border-gray-300 rounded-md p-4 shadow-sm"
+                  style={{ 
+                    backgroundColor: 'white',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '6px',
+                    padding: '16px'
+                  }}
+                >
+                  <div 
+                    className="text-gray-800 text-sm leading-relaxed whitespace-pre-wrap summary-content"
+                    style={{ 
+                      color: '#1f2937',
+                      fontFamily: 'var(--font-inter), Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                      fontSize: '15px',
+                      lineHeight: '1.8',
+                      whiteSpace: 'pre-wrap',
+                      wordWrap: 'break-word',
+                      fontWeight: '400',
+                      letterSpacing: '0.01em'
+                    }}
+                  >
+                    {summary}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Share Form */}
+        {showShareForm && (
+          <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 className="text-xl font-semibold mb-4 text-gray-800">Share Summary</h2>
+            
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Recipient Email Addresses
+              </label>
+              <input
+                type="text"
+                value={recipients}
+                onChange={(e) => setRecipients(e.target.value)}
+                placeholder="Enter email addresses separated by commas"
+                className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-800 placeholder-gray-500 bg-white"
+                style={{ color: '#1f2937' }}
+              />
+            </div>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Subject
+              </label>
+              <input
+                type="text"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-800 bg-white"
+                style={{ color: '#1f2937' }}
+              />
+            </div>
+
+            <div className="flex space-x-2">
+              <button
+                onClick={handleShare}
+                className="bg-green-600 text-white px-6 py-2 rounded-md hover:bg-green-700 font-medium"
+              >
+                Send Email
+              </button>
+              <button
+                onClick={() => setShowShareForm(false)}
+                className="bg-gray-500 text-white px-6 py-2 rounded-md hover:bg-gray-600 font-medium"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

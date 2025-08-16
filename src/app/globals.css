@@ -3,6 +3,9 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --text-primary: #1f2937;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
 }
 
 @theme inline {
@@ -16,11 +19,87 @@
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+    --text-primary: #f9fafb;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+}
+
+/* Ensure good contrast for text elements */
+input, textarea, pre {
+  color: var(--text-primary) !important;
+}
+
+/* Improve placeholder contrast */
+::placeholder {
+  color: var(--text-muted) !important;
+  opacity: 1;
+}
+
+/* Force text visibility in form inputs */
+input[type="text"], 
+input[type="email"], 
+textarea {
+  color: #1f2937 !important;
+  background-color: white !important;
+}
+
+/* Ensure text is visible in all input states */
+input:focus, 
+textarea:focus {
+  color: #1f2937 !important;
+}
+
+/* Override any conflicting Tailwind or browser defaults */
+input, textarea {
+  color: #1f2937 !important;
+}
+
+/* Ensure Generated Summary text is always visible */
+pre {
+  color: #1f2937 !important;
+  background-color: #f9fafb !important;
+  font-family: var(--font-inter), 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' !important;
+  line-height: 1.7 !important;
+}
+
+/* Specific styling for the summary display */
+.prose pre {
+  color: #1f2937 !important;
+  background-color: #f9fafb !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 6px !important;
+  padding: 16px !important;
+  font-size: 15px !important;
+  line-height: 1.7 !important;
+  white-space: pre-wrap !important;
+  word-wrap: break-word !important;
+  font-family: var(--font-inter), 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' !important;
+  font-weight: 400 !important;
+}
+
+/* Improve bullet points and list formatting */
+.summary-content {
+  line-height: 1.8 !important;
+  letter-spacing: 0.01em !important;
+}
+
+.summary-content .bullet-point {
+  margin-left: 20px !important;
+  position: relative !important;
+}
+
+.summary-content .bullet-point::before {
+  content: '•' !important;
+  position: absolute !important;
+  left: -15px !important;
+  color: #6b7280 !important;
+  font-weight: bold !important;
 }
